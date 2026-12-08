@@ -1,4 +1,4 @@
-const V='qisma-v2';
+const V='qisma-v3';
 const FILES=['./','index.html','app.js','i18n.js','config.js','fb.js','manifest.json','omr.png','apple-touch-icon.png','icon-192.png','icon-512.png',
 'fonts/readex-pro-arabic-400-normal.woff2','fonts/readex-pro-arabic-500-normal.woff2','fonts/readex-pro-arabic-600-normal.woff2','fonts/readex-pro-arabic-700-normal.woff2',
 'fonts/readex-pro-latin-400-normal.woff2','fonts/readex-pro-latin-500-normal.woff2','fonts/readex-pro-latin-600-normal.woff2','fonts/readex-pro-latin-700-normal.woff2'];
