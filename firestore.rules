@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function roleDoc(gid) { return /databases/$(database)/documents/groups/$(gid)/roles/$(request.auth.uid); }
+    function isMember(gid) { return signedIn() && exists(roleDoc(gid)); }
+    function role(gid) { return get(roleDoc(gid)).data.role; }
+    function isOwner(gid) { return isMember(gid) && role(gid) == 'owner'; }
+    function canWrite(gid) { return isMember(gid) && role(gid) in ['owner', 'editor']; }
+    function groupExists(gid) { return exists(/databases/$(database)/documents/groups/$(gid)); }
+    function invite(code) { return get(/databases/$(database)/documents/invites/$(code)).data; }
+
+    match /groups/{gid} {
+      allow read: if isMember(gid);
+      allow create: if signedIn() && request.resource.data.owner == request.auth.uid;
+      allow update: if canWrite(gid) && request.resource.data.owner == resource.data.owner;
+      allow delete: if isOwner(gid);
+
+      match /roles/{uid} {
+        allow read: if isMember(gid);
+        allow create: if signedIn() && uid == request.auth.uid && (
+          (request.resource.data.role == 'owner'
+            && get(/databases/$(database)/documents/groups/$(gid)).data.owner == request.auth.uid)
+          || (request.resource.data.role in ['editor', 'viewer']
+            && exists(/databases/$(database)/documents/invites/$(request.resource.data.code))
+            && invite(request.resource.data.code).gid == gid
+            && invite(request.resource.data.code).role == request.resource.data.role));
+        allow update: if signedIn() && (
+          (isOwner(gid) && uid != request.auth.uid && resource.data.role != 'owner'
+            && request.resource.data.role in ['editor', 'viewer'])
+          || (uid == request.auth.uid && request.resource.data.role == resource.data.role));
+        allow delete: if signedIn() && (
+          (isOwner(gid) && uid != request.auth.uid)
+          || (uid == request.auth.uid && (!groupExists(gid) || role(gid) != 'owner')));
+      }
+
+      match /private/{doc} {
+        allow read, write: if isOwner(gid);
+      }
+    }
+
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.by == request.auth.uid
+        && request.resource.data.role in ['editor', 'viewer']
+        && isOwner(request.resource.data.gid);
+      allow delete: if signedIn() && isOwner(resource.data.gid);
+      allow update: if false;
+    }
+  }
+}
